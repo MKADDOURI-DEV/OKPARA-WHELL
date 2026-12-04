@@ -1,0 +1,14 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --background: 40 47% 96%;
+    --foreground: 160 40% 12%;
+    --border: 40 18% 87%;
+  }
+  html { -webkit-tap-highlight-color: transparent; scroll-behavior: smooth; }
+  body { @apply bg-background text-foreground font-body antialiased; }
+  ::selection { background: rgba(201, 162, 75, 0.28); }
+}

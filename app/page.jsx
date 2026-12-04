@@ -65,7 +65,8 @@ export default function Home() {
 
   const busy = phase === "requesting" || phase === "animating";
   return (
-    <main className="mx-auto flex min-h-screen max-w-[560px] flex-col items-center px-5 pb-12 pt-8 text-center">
+    <main className="min-h-screen px-5 pb-16 pt-8 text-center">
+      <div className="mx-auto flex max-w-[560px] flex-col items-center">
       <span className="inline-flex items-center gap-2 rounded-full border border-[#C9A24B]/40 bg-white/60 px-4 py-1.5 text-[9px] font-medium uppercase tracking-[0.32em] text-[#8A6B2B]">OK Parapharmacie</span>
       <h1 className="mt-5 font-heading text-[30px] leading-[1.08] tracking-tight text-[#122A22]">Tournez la roue, repartez avec votre cadeau</h1>
       <p className="mt-3 max-w-sm text-[13.5px] leading-relaxed text-[#54665E]">Appuyez sur le bouton pour tenter votre chance.</p>
@@ -83,6 +84,25 @@ export default function Home() {
         {phase === "requesting" ? "Un instant…" : phase === "animating" ? "La roue tourne…" : phase === "done" ? "Rejouer" : "Tourner la roue"}
       </button>
       {error ? <p role="alert" className="mt-4 max-w-xs text-[13px] text-[#B3261E]">{error}</p> : null}
+      </div>
+
+      <section aria-labelledby="cadeaux" className="mx-auto mt-16 max-w-5xl">
+        <p className="text-[10px] uppercase tracking-[0.34em] text-[#8A6B2B]">À découvrir</p>
+        <h2 id="cadeaux" className="mt-3 font-heading text-[26px] leading-tight tracking-tight text-[#122A22] sm:text-3xl">Les cadeaux de la roue</h2>
+        <ul className="mt-8 grid grid-cols-1 gap-4 text-left sm:grid-cols-2 lg:grid-cols-4">
+          {segments.filter((s) => s.card).map((p) => (
+            <li key={p.id} className="overflow-hidden rounded-[22px] border border-[#E4CB9A]/70 bg-white/80 shadow-[0_24px_50px_-34px_rgba(18,42,34,0.45)]">
+              <div className="aspect-[4/3] w-full bg-[#EFE9DC]">
+                {p.imageUrl ? <img src={p.imageUrl} alt={p.name} loading="lazy" className="h-full w-full object-cover" /> : null}
+              </div>
+              <div className="p-5">
+                <h3 className="font-heading text-xl text-[#122A22]">{p.name}</h3>
+                {p.description ? <p className="mt-2 text-[13.5px] leading-relaxed text-[#54665E]">{p.description}</p> : null}
+              </div>
+            </li>
+          ))}
+        </ul>
+      </section>
 
       {showResult && result ? (
         <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 flex items-center justify-center bg-[#122A22]/55 px-5 backdrop-blur-sm">

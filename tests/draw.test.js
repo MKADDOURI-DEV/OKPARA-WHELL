@@ -2,34 +2,62 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { randomInt } from "node:crypto";
 import { PRODUCTS } from "../lib/config.js";
-import { drawProduct, drawable, isValid, totalBp, wheelProducts } from "../lib/draw.js";
+import { drawable, isValid, percentOf, pickNext, totalWeight, wheelProducts } from "../lib/draw.js";
+import { readLast, signLast } from "../lib/last.js";
 
-test("pourcentages exacts et total = 100 %", () => {
-  const by = Object.fromEntries(PRODUCTS.map((p) => [p.id, p.probability]));
-  assert.deepEqual([by["cire-aisselles"], by["cire-duvet"], by.manucure, by.modelage], [32, 32, 32, 4]);
-  assert.equal(PRODUCTS.length, 10); assert.equal(wheelProducts().length, 10); assert.equal(drawable().length, 4);
-  assert.equal(totalBp(), 10000); assert.ok(isValid());
+const byId = Object.fromEntries(PRODUCTS.map((p) => [p.id, p]));
+const close = (a, b, tol = 1e-9) => assert.ok(Math.abs(a - b) < tol, `${a} ≠ ${b}`);
+
+test("pourcentages demandés : Merci 20, Try again 20, 3 services 55 (18,33 chacun), Modelage 5", () => {
+  assert.equal(totalWeight(), 300);
+  close(percentOf(byId.merci), 20); close(percentOf(byId["try-again"]), 20);
+  for (const id of ["cire-duvet", "cire-aisselles", "manucure"]) close(percentOf(byId[id]), 55 / 3);
+  close(percentOf(byId["cire-duvet"]) + percentOf(byId["cire-aisselles"]) + percentOf(byId.manucure), 55);
+  close(percentOf(byId.modelage), 5);
+  assert.equal(PRODUCTS.length, 10); assert.equal(wheelProducts().length, 10); assert.equal(drawable().length, 6);
+  assert.ok(isValid());
 });
-test("frontières exactes du tirage", () => {
-  const id = (t) => drawProduct(t).id;
-  assert.equal(id(0), "cire-aisselles"); assert.equal(id(3199), "cire-aisselles");
-  assert.equal(id(3200), "cire-duvet"); assert.equal(id(6399), "cire-duvet");
-  assert.equal(id(6400), "manucure"); assert.equal(id(9599), "manucure");
-  assert.equal(id(9600), "modelage"); assert.equal(id(9999), "modelage");
+
+test("mise en page : cadeaux gagnants espacés, Merci et Try again non adjacents", () => {
+  const n = PRODUCTS.length; const pos = (id) => PRODUCTS.findIndex((p) => p.id === id);
+  const adjacent = (a, b) => { const d = Math.abs(pos(a) - pos(b)); return d === 1 || d === n - 1; };
+  const prizes = ["cire-aisselles", "cire-duvet", "manucure", "modelage"];
+  for (const a of prizes) for (const b of prizes) if (a !== b) assert.ok(!adjacent(a, b), `${a}/${b}`);
+  assert.ok(!adjacent("merci", "try-again"));
 });
-test("produit à 0 % ne sort jamais, total ≠ 100 détecté", () => {
-  const ps = [...PRODUCTS.slice(0, 3).map((p) => ({ ...p, probability: 50 / 1.5 })), { id: "zero", name: "Zero", probability: 0 }];
-  assert.equal(isValid([{ id: "a", probability: 99 }]), false);
-  const two = [{ id: "a", name: "A", probability: 60 }, { id: "z", name: "Z", probability: 0 }, { id: "b", name: "B", probability: 40 }];
-  assert.ok(isValid(two)); assert.equal(wheelProducts(two).length, 3); assert.equal(drawable(two).length, 2);
-  for (let t = 0; t < 10000; t++) assert.notEqual(drawProduct(t, two).id, "z");
-  const zeros = new Set(PRODUCTS.filter((p) => p.probability === 0).map((p) => p.id));
-  for (let t = 0; t < 10000; t++) assert.ok(!zeros.has(drawProduct(t).id));
-  assert.ok(ps.length);
+
+test("premier tour : bornes exactes (poids / total)", () => {
+  const id = (u) => pickNext(u, null).id;
+  assert.equal(id(0), "cire-aisselles"); assert.equal(id(54 / 300), "cire-aisselles");
+  assert.equal(id(55 / 300 + 1e-9), "cire-duvet");
+  assert.equal(id(0.9999999), "try-again");
 });
-test("distribution statistique (20 000 tirages)", () => {
-  const c = {}; const N = 20000;
-  for (let i = 0; i < N; i++) { const p = drawProduct(randomInt(0, 10000)); c[p.id] = (c[p.id] || 0) + 1; }
-  for (const k of ["cire-aisselles", "cire-duvet", "manucure"]) assert.ok(Math.abs((c[k] / N) * 100 - 32) < 1.5, k);
-  assert.ok(Math.abs((c.modelage / N) * 100 - 4) < 0.8);
+
+test("jamais le même résultat deux fois de suite + pourcentages à long terme exacts (400 000 tours)", () => {
+  let last = null; const N = 400000; const c = {};
+  for (let i = 0; i < N; i++) {
+    const p = pickNext(randomInt(0, 1_000_000_000) / 1_000_000_000, last);
+    assert.notEqual(p.id, last, "répétition");
+    c[p.id] = (c[p.id] || 0) + 1; last = p.id;
+  }
+  for (const p of drawable()) assert.ok(Math.abs((c[p.id] / N) * 100 - percentOf(p)) < 0.35, `${p.id}: ${(c[p.id] / N) * 100}`);
+  assert.deepEqual(Object.keys(c).sort(), drawable().map((p) => p.id).sort());
+});
+
+test("un produit à poids 0 ne sort jamais, quel que soit le dernier résultat", () => {
+  const zeros = new Set(PRODUCTS.filter((p) => p.weight === 0).map((p) => p.id));
+  assert.equal(zeros.size, 4);
+  for (const last of [null, ...PRODUCTS.map((p) => p.id)]) for (let i = 0; i <= 2000; i++) assert.ok(!zeros.has(pickNext(i / 2001, last).id));
+});
+
+test("cookie signé : valeur falsifiée refusée", () => {
+  const v = signLast("merci");
+  assert.equal(readLast(v), "merci");
+  assert.equal(readLast("modelage." + v.split(".")[1]), null);
+  assert.equal(readLast("merci.AAAA"), null); assert.equal(readLast(""), null); assert.equal(readLast(undefined), null);
+});
+
+test("configuration invalide détectée", () => {
+  assert.equal(isValid(PRODUCTS.map((p) => ({ ...p, weight: 0 }))), false);
+  assert.equal(isValid(PRODUCTS.map((p) => ({ ...p, weight: 1.5 }))), false);
 });

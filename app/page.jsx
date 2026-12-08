@@ -49,7 +49,7 @@ export default function Home() {
       setPhase("idle"); lock.current = false; setError("Connexion impossible. Réessayez.");
     }
   };
-  const onSpinEnd = () => { setPhase("done"); setShowResult(true); confetti(); };
+  const onSpinEnd = () => { setPhase("done"); setShowResult(true); if ((result?.product?.kind || "prize") === "prize") confetti(); };
   const again = () => { setShowResult(false); setResult(null); setPhase("idle"); lock.current = false; };
 
   if (!info) return <main className="flex min-h-screen items-center justify-center"><div className="h-9 w-9 animate-spin rounded-full border-2 border-[#C9A24B] border-t-transparent" aria-label="Chargement" /></main>;
@@ -64,6 +64,12 @@ export default function Home() {
     );
 
   const busy = phase === "requesting" || phase === "animating";
+  const kind = result?.product?.kind || "prize";
+  const T = {
+    prize: { eyebrow: "Votre cadeau", title: "Félicitations !", body: "Présentez cet écran en caisse pour profiter de votre cadeau." },
+    retry: { eyebrow: "Encore une chance", title: "Try again !", body: "Pas de cadeau cette fois, mais vous pouvez retenter votre chance tout de suite." },
+    thanks: { eyebrow: "Participation", title: "Merci !", body: "Pas de cadeau cette fois. Merci d'avoir participé, à bientôt chez OK Parapharmacie." },
+  }[kind];
   return (
     <main className="min-h-screen px-5 pb-16 pt-8 text-center">
       <div className="mx-auto flex max-w-[560px] flex-col items-center">
@@ -107,13 +113,13 @@ export default function Home() {
       {showResult && result ? (
         <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 flex items-center justify-center bg-[#122A22]/55 px-5 backdrop-blur-sm">
           <div className="w-full max-w-sm rounded-[28px] border border-[#E4CB9A]/70 bg-[#FAF7F1] px-7 pb-8 pt-9 text-center shadow-[0_40px_90px_-40px_rgba(18,42,34,0.6)]">
-            <p className="text-[10px] uppercase tracking-[0.34em] text-[#8A6B2B]">Votre cadeau</p>
+            <p className="text-[10px] uppercase tracking-[0.34em] text-[#8A6B2B]">{T.eyebrow}</p>
             <div className="mx-auto mt-5 flex h-36 w-36 items-center justify-center overflow-hidden rounded-full border border-[#C9A24B]/50 bg-white">
               {result.product.imageUrl ? <img src={result.product.imageUrl} alt={result.product.name} className="h-full w-full object-cover" /> : <span className="font-heading text-3xl text-[#1F4D3E]">{result.product.name.slice(0, 2).toUpperCase()}</span>}
             </div>
-            <h2 className="mt-6 font-heading text-[26px] leading-tight text-[#122A22]">Félicitations !</h2>
-            <p className="mt-1.5 font-heading text-xl text-[#1F4D3E]">{result.product.name}</p>
-            <p className="mx-auto mt-3 max-w-[19rem] text-[13px] leading-relaxed text-[#54665E]">Présentez cet écran en caisse pour profiter de votre cadeau.</p>
+            <h2 className="mt-6 font-heading text-[26px] leading-tight text-[#122A22]">{T.title}</h2>
+            {kind === "prize" ? <p className="mt-1.5 font-heading text-xl text-[#1F4D3E]">{result.product.name}</p> : null}
+            <p className="mx-auto mt-3 max-w-[19rem] text-[13px] leading-relaxed text-[#54665E]">{T.body}</p>
             <button onClick={() => setShowResult(false)} className="mt-5 text-[11px] uppercase tracking-[0.2em] text-[#5C6F66] underline">Fermer</button>
           </div>
         </div>
